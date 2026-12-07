@@ -97,7 +97,7 @@ func collectTools() []toolView {
 				setup = "needed"
 			}
 		}
-		out = append(out, makeView(t, system.IsInstalled(t.Binary, t.Pkg), svc, versions[t.Name], unit, setup))
+		out = append(out, makeView(t, system.InstalledStatus(&t), svc, versions[t.Name], unit, setup))
 	}
 	return out
 }

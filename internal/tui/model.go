@@ -105,11 +105,7 @@ func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		tool := m.list.items[m.list.cursor]
 		m.tool = &tool
-		installed := system.IsInstalled(tool.Binary, tool.Pkg)
-		if tool.IsServiceOnly() && !system.UserUnitExists(tool.Service) {
-			installed = false // service belum terdaftar: tawarkan install
-		}
-		if installed {
+		if system.InstalledStatus(&tool) {
 			m.submenuItems = buildSubmenu(&tool)
 			m.submenuCursor = 0
 			m.state = stateSubmenu

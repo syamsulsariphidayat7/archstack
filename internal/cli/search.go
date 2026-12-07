@@ -34,7 +34,7 @@ func searchCmd(query string) error {
 
 	fmt.Printf("Hasil pencarian '%s' (%d tool):\n\n", query, len(found))
 	for _, tool := range found {
-		installed := system.IsInstalled(tool.Binary, tool.Pkg)
+		installed := system.InstalledStatus(&tool)
 		status := "not installed"
 		if installed {
 			status = "installed"

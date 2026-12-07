@@ -43,7 +43,7 @@ func printStatusTable(tools []registry.Tool) error {
 	fmt.Printf("%-10s %-8s %-14s %-10s %-12s %s\n", "NAMA", "SUMBER", "STATUS", "SERVICE", "VERSI", "DESKRIPSI")
 	fmt.Println(strings.Repeat("-", 84))
 	for _, tool := range tools {
-		installed := system.IsInstalled(tool.Binary, tool.Pkg)
+		installed := system.InstalledStatus(&tool)
 		status := "not installed"
 		if installed {
 			status = "installed"

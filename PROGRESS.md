@@ -1,7 +1,7 @@
 # PROGRESS.md — ArchStack
 
 ## Fase Proyek
-Development (fitur iterasi) — release v0.5.0 sudah rilis (tool service-only omniroute)
+Development (fitur iterasi) — v0.6.3 (perbaikan label status service-only) siap dirilis
 
 ## Status Terakhir
 - Release v0.1.0: initial CLI (list/install/uninstall/run + TUI + 12 tool)
@@ -24,6 +24,13 @@ Development (fitur iterasi) — release v0.5.0 sudah rilis (tool service-only om
   - Unit test murni: render unit (termasuk larangan `--daemon`), idempotensi tulis unit, backup unit asing, `parseLinger`, `ExpandHome`, `ResolveBinary`.
   - Validasi live: adopsi unit manual → restart + health OK; install kedua idempotent (tanpa restart); stop/run; uninstall (unit hilang, binary + `storage.sqlite` utuh); reinstall; penolakan saat daemon manual masih jalan.
   - **Bug yang ditemukan saat uji live**: `install` sempat short-circuit "sudah terinstal" karena binary ada (padahal service belum tentu terdaftar) → dilewati khusus service-only; dan `PidFile` berisi PID child, bukan MainPID → cek konflik hanya dilakukan saat service tidak aktif.
+- Sesion v0.6.3 (perbaikan tampilan, tanpa perubahan perilaku):
+  - **Bug**: `status omniroute` menampilkan STATUS `not installed` padahal unit aktif dan blok Detail menemukan binary. Penyebab: label memakai `system.IsInstalled` (`exec.LookPath`), sedangkan binary ada di `~/.npm-global/bin` yang tidak masuk `$PATH`. Bug sama mengenai `search`, TUI, dan Web API untuk semua tool service-only dengan binary di luar PATH.
+  - **Perbaikan (opsi terpusat)**: file baru `internal/system/installed.go` — `InstalledStatus(t)` / `InstalledStatusWith(t, pkgInstalled)`. Untuk service-only, "terpasang" = unit service terdaftar **atau** binary ketemu via `ResolveBinary` (termasuk `~/.npm-global/bin`, `~/.local/bin`, bun, deno, `/usr/local/bin`). Tool biasa tetap memakai semantik `IsInstalled`.
+  - **Titik yang diganti**: `cli/status.go`, `cli/search.go`, `web/web.go` (payload `/api/tools`), `tui/state.go`, `tui/model.go`. Workaround duplikat `UserUnitExists`/`LookPath` di TUI dihapus (-16 baris). `InstalledStatusWith` dipakai TUI agar tetap satu query paket untuk snapshot state.
+  - **Tidak berubah**: jalur install/uninstall/setup (sudah dipisah lewat `IsServiceOnly()`), `setup.go`/`uninstall.go`/`web.go` untuk tool pacman.
+  - **Unit test murni** (`internal/system/installed_test.go`): tabel `serviceOnlyInstalled`, unit ada via `XDG_CONFIG_HOME` tempdir, binary di `~/.npm-global/bin` dengan `PATH` kosong, dan tool pacman biasa.
+  - **Verifikasi**: `gofmt -l .` bersih, `go vet ./...`, `go test ./...`, `go build ./...` lolos; binary dev `status omniroute` → `installed` dan `search omni` konsisten.
 
 ## Langkah Selanjutnya
 - **v0.6.2 — Aksi Setup satu kali**: field registry `SetupDir`/`SetupMarker`/`SetupUser`/`SetupCmd`/`SetupNote` + helper `NeedsSetup()`; hanya diisi postgres (`initdb --locale en_US.UTF-8 -E UTF8 -D /var/lib/postgres/data` sebagai user postgres, penanda `PG_VERSION`) dan mariadb (`mariadb-install-db --user=mysql ...`, penanda subdir `mysql`). `system.SetupDone` mengecek penanda (idempotensi); runner `RunSetup` (CLI, sudo tty) + `RunSetupW` (web, `sudo -S`/`-n`) di atas builder bersama `sudoCmdOpts` (execw.go kini mendukung `sudo -u`). Subcommand `archstack setup <tool>` + tombol Setup & badge PERLU SETUP di Web UI; `run` (CLI + web) menolak start dan mengarahkan ke setup bila penanda belum ada. SetupNote memberi langkah manual berikutnya (user/database/password TIDAK dikelola archstack). Unit test murni: field registry, `SetupDone` di tempdir, argv `sudoCmdOpts`, validasi aksi + needsSudo web.

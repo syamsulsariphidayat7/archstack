@@ -1,7 +1,7 @@
 # PROGRESS.md — ArchStack
 
 ## Fase Proyek
-Development (fitur iterasi) — v0.6.3 (perbaikan label status service-only) siap dirilis
+Development (fitur iterasi) — v0.6.3 sudah rilis (perbaikan label status service-only)
 
 ## Status Terakhir
 - Release v0.1.0: initial CLI (list/install/uninstall/run + TUI + 12 tool)

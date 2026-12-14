@@ -387,7 +387,7 @@ func EndpointListening(rawURL string, timeout time.Duration) bool {
 
 // ReadPidFile membaca PID dari file pid (prefix ~/ didukung). Selain angka
 // polos, objek JSON juga didukung: key "pid", "cliPid", atau "serverPid"
-// (dipakai 9router yang mencatat proses CLI + server sekaligus).
+// (untuk app yang mencatat proses CLI + server sekaligus).
 func ReadPidFile(path string) (int, bool) {
 	data, err := os.ReadFile(ExpandHome(path))
 	if err != nil {

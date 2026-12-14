@@ -35,7 +35,6 @@ archstack run postgres            # Jalankan service tool
 archstack stop postgres           # Hentikan service tool
 archstack setup postgres          # Setup satu kali (initdb) sebelum run pertama
 archstack install omniroute       # Daftarkan autostart service (binary sudah ada)
-archstack install 9router         # Autostart 9Router di port 20129 (127.0.0.1)
 archstack status omniroute        # Detail service + linger + health
 archstack upgrade                 # Perbarui archstack
 archstack version                 # Tampilkan versi
@@ -102,8 +101,7 @@ hanya perlu autostart service, gunakan `SourceServiceOnly` + user service:
 },
 ```
 
-Entri serupa: `9router` (port 20129, `127.0.0.1`, `ServiceType: "simple"`)
-dan `archstack-web` (dashboard archstack sendiri).
+Entri serupa: `archstack-web` (dashboard archstack sendiri, port `8090`).
 
 - `install` → tulis `~/.config/systemd/user/<service>.service` (backup bila sudah
   ada dan isinya beda), `enable --now`, `enable-linger`, lalu health check.
@@ -111,16 +109,16 @@ dan `archstack-web` (dashboard archstack sendiri).
 - `PidFile` mendeteksi instance manual yang masih memakai port yang sama;
   install ditolak dengan instruksi berhenti (`ManualStopHint`, mis.
   `omniroute stop`) atau `kill <pid>` bila tool tidak punya subcommand stop.
-  Mendukung angka polos maupun objek JSON (`pid`/`cliPid`/`serverPid`, mis.
-  `~/.9router/launcher.pid`). Sebagai jaring kedua, port dari `HealthURL` juga
-  dicek — menangkap instance manual yang belum sempat menulis file PID.
+  Mendukung angka polos maupun objek JSON (`pid`/`cliPid`/`serverPid`). Sebagai
+  jaring kedua, port dari `HealthURL` juga dicek — menangkap instance manual
+  yang belum sempat menulis file PID.
 - Binary dicari di `PATH` lalu `~/.npm-global/bin`, `~/.local/bin`, `~/.bun/bin`,
   `~/.deno/bin`, `/usr/local/bin`.
 - `ServiceType` default `notify` (unit foreground + `WatchdogSec`). Untuk app
-  yang tidak mengirim `sd_notify` (mis. `9router`), isi `"simple"` — unit tanpa
+  yang tidak mengirim `sd_notify`, isi `"simple"` — unit tanpa
   `NotifyAccess`/`WatchdogSec`, siap-tidaknya dicek lewat `HealthURL`.
 - `HealthTimeoutSec` menaikkan batas tunggu health check saat install (default
-  30 detik); dipakai `9router` (90 detik) karena start pertamanya bisa lama.
+  30 detik) untuk app yang start pertamanya lambat.
 
 ## Build Manual
 

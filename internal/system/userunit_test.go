@@ -173,9 +173,9 @@ func TestWriteUserUnitIdempotent(t *testing.T) {
 
 func TestRenderUnitSimpleType(t *testing.T) {
 	content := RenderUnit(UnitOptions{
-		Description:     "9Router AI gateway",
-		ExecStart:       "/home/user/.npm-global/bin/9router",
-		Args:            []string{"-p", "20129", "-n"},
+		Description:     "contoh service foreground",
+		ExecStart:       "/home/user/.local/bin/contoh-svc",
+		Args:            []string{"-p", "9099", "-n"},
 		ServiceType:     "simple",
 		StartTimeoutSec: 60,
 	})
@@ -183,7 +183,7 @@ func TestRenderUnitSimpleType(t *testing.T) {
 	wants := []string{
 		"Type=simple",
 		"TimeoutStartSec=60",
-		`ExecStart=/home/user/.npm-global/bin/9router -p 20129 -n`,
+		`ExecStart=/home/user/.local/bin/contoh-svc -p 9099 -n`,
 	}
 	for _, want := range wants {
 		if !strings.Contains(content, want) {
@@ -213,7 +213,7 @@ func TestReadPidFile(t *testing.T) {
 		data string
 		want int
 	}{
-		{"cliPid", `{"cliPid":12599,"serverPid":13062,"port":20129}`, 12599},
+		{"cliPid", `{"cliPid":12599,"serverPid":13062,"port":9099}`, 12599},
 		{"serverPid", `{"serverPid":13062}`, 13062},
 		{"pid", `{"pid":"777"}`, 777},
 	}
@@ -245,7 +245,7 @@ func TestHealthHostPort(t *testing.T) {
 		want string
 		ok   bool
 	}{
-		{"http://127.0.0.1:20129/api/health", "127.0.0.1:20129", true},
+		{"http://127.0.0.1:9099/api/health", "127.0.0.1:9099", true},
 		{"https://localhost:8090/api/tools", "localhost:8090", true},
 		{"http://127.0.0.1/api/health", "", false},
 		{"", "", false},

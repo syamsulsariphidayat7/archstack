@@ -87,7 +87,6 @@ Contoh:
   archstack install nginx
   archstack install php node postgres
   archstack install omniroute   # daftarkan autostart service (binary sudah terpasang)
-  archstack install 9router     # autostart 9Router di port 20129 (loopback)
   archstack uninstall nginx
   archstack run postgres
   archstack stop postgres

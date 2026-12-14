@@ -177,8 +177,8 @@ func ensureNoManualInstance(tool *registry.Tool) error {
 }
 
 // ensurePortFree menolak install bila port health check sudah dipakai proses
-// lain. PidFile saja tidak cukup: sebagian app (mis. 9router) baru menulis file
-// PID setelah server siap, jadi instance manual yang masih booting bisa lolos.
+// lain. PidFile saja tidak cukup: sebagian app baru menulis file PID setelah
+// server siap, jadi instance manual yang masih booting bisa lolos.
 func ensurePortFree(tool *registry.Tool) error {
 	if tool.HealthURL == "" {
 		return nil
@@ -200,7 +200,7 @@ func ensurePortFree(tool *registry.Tool) error {
 }
 
 // manualStopHint memilih instruksi berhenti: perintah khusus tool bila ada,
-// selain itu kill PID (tidak semua CLI punya subcommand stop, mis. 9router).
+// selain itu kill PID (tidak semua CLI punya subcommand stop).
 func manualStopHint(tool *registry.Tool, pid int) string {
 	if tool.ManualStopHint != "" {
 		return tool.ManualStopHint

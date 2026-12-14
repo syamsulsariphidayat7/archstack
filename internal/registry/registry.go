@@ -186,17 +186,6 @@ var defaultTools = []Tool{
 		Desc:            "OmniRoute AI proxy router — autostart service (binary manual)",
 	},
 	{
-		Name: "9router", From: SourceServiceOnly, Binary: "9router",
-		Service: "9router", ServiceScope: ServiceUser, Linger: true,
-		PidFile:          "~/.9router/launcher.pid",
-		HealthURL:        "http://127.0.0.1:20129/api/health",
-		ServiceType:      "simple",
-		HealthTimeoutSec: 90,
-		UnitArgs:         []string{"-p", "20129", "-H", "127.0.0.1", "-n", "--skip-update"},
-		UnitDescription:  "9Router AI gateway",
-		Desc:             "9Router AI gateway — autostart service (binary manual, port 20129)",
-	},
-	{
 		Name: "archstack-web", From: SourceServiceOnly, Binary: "archstack",
 		Service: "archstack-web", ServiceScope: ServiceUser, Linger: true,
 		HealthURL:       "http://127.0.0.1:8090/api/tools",

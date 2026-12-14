@@ -1,7 +1,7 @@
 # PROGRESS.md — ArchStack
 
 ## Fase Proyek
-Development (fitur iterasi) — v0.6.3 rilis; v0.7.0 (tool service-only `9router`) sudah di kode, belum dirilis
+Development (fitur iterasi) — v0.7.0 rilis; v0.7.1 (hapus entri `9router`) sudah di kode, belum dirilis
 
 ## Status Terakhir
 - Release v0.1.0: initial CLI (list/install/uninstall/run + TUI + 12 tool)
@@ -41,6 +41,10 @@ Development (fitur iterasi) — v0.6.3 rilis; v0.7.0 (tool service-only `9router
   - **Unit test murni**: render unit `simple` (ada `Type=simple`, tidak ada `NotifyAccess`/`WatchdogSec`) + `ReadPidFile` (angka polos, JSON `cliPid`/`serverPid`/`pid`, isi invalid, file hilang) + validasi `ServiceType`/`HealthTimeoutSec` di registry.
   - **Verifikasi live**: `install 9router` → unit ditulis (`Type=simple`), enable --now, linger, health OK; install kedua idempotent (unit tidak berubah, tanpa restart); `status 9router` → installed/running/health OK. Restart manual: siap ~34 dtk (Next.js + tray handshake). Penolakan instance manual diuji dua jalur: dengan `launcher.pid` → pesan `kill <pid>`; tanpa pid file (instance sudah listen) → pesan port terpakai.
   - Catatan: `--skip-update` membuat 9router masuk *tray mode* otomatis saat tanpa TTY (perilaku bawaannya); tray gagal karena `libappindicator3` tidak ada di Arch, tapi server tetap jalan — warning hanya muncul di log.
+- Sesion v0.7.1 (pembersihan `9router`):
+  - User menghapus total 9router dari mesin (unit systemd user, paket npm global, data `~/.9router`, provider di OpenCode). Entri registry `9router` jadi usang — dihapus dari `internal/registry/registry.go` agar `archstack status` tidak lagi menampilkan baris `not installed`.
+  - Field pendukung tetap dipertahankan karena generik untuk tool service-only lain: `ServiceType` (`notify`/`simple`), `HealthTimeoutSec`, `ManualStopHint`, `ReadPidFile` yang menerima JSON, dan cek port dari `HealthURL`.
+  - Contoh `archstack install 9router` dihapus dari `internal/cli/root.go` dan README; komentar kode tidak lagi merujuk 9router; test unit memakai nama/port netral (`9099`).
 
 ## Langkah Selanjutnya
 - **v0.6.2 — Aksi Setup satu kali**: field registry `SetupDir`/`SetupMarker`/`SetupUser`/`SetupCmd`/`SetupNote` + helper `NeedsSetup()`; hanya diisi postgres (`initdb --locale en_US.UTF-8 -E UTF8 -D /var/lib/postgres/data` sebagai user postgres, penanda `PG_VERSION`) dan mariadb (`mariadb-install-db --user=mysql ...`, penanda subdir `mysql`). `system.SetupDone` mengecek penanda (idempotensi); runner `RunSetup` (CLI, sudo tty) + `RunSetupW` (web, `sudo -S`/`-n`) di atas builder bersama `sudoCmdOpts` (execw.go kini mendukung `sudo -u`). Subcommand `archstack setup <tool>` + tombol Setup & badge PERLU SETUP di Web UI; `run` (CLI + web) menolak start dan mengarahkan ke setup bila penanda belum ada. SetupNote memberi langkah manual berikutnya (user/database/password TIDAK dikelola archstack). Unit test murni: field registry, `SetupDone` di tempdir, argv `sudoCmdOpts`, validasi aksi + needsSudo web.

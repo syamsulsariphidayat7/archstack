@@ -59,6 +59,14 @@ func TestAllToolsDataValid(t *testing.T) {
 		if tool.HealthURL != "" && !strings.HasPrefix(tool.HealthURL, "http") {
 			t.Errorf("%s: HealthURL tidak valid: %q", tool.Name, tool.HealthURL)
 		}
+		switch tool.ServiceType {
+		case "", "notify", "simple":
+		default:
+			t.Errorf("%s: ServiceType tidak dikenal: %q", tool.Name, tool.ServiceType)
+		}
+		if tool.HealthTimeoutSec < 0 {
+			t.Errorf("%s: HealthTimeoutSec tidak boleh negatif: %d", tool.Name, tool.HealthTimeoutSec)
+		}
 	}
 }
 

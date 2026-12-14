@@ -1,7 +1,7 @@
 # PROGRESS.md — ArchStack
 
 ## Fase Proyek
-Development (fitur iterasi) — v0.6.3 sudah rilis (perbaikan label status service-only)
+Development (fitur iterasi) — v0.6.3 rilis; v0.7.0 (tool service-only `9router`) sudah di kode, belum dirilis
 
 ## Status Terakhir
 - Release v0.1.0: initial CLI (list/install/uninstall/run + TUI + 12 tool)
@@ -31,6 +31,16 @@ Development (fitur iterasi) — v0.6.3 sudah rilis (perbaikan label status servi
   - **Tidak berubah**: jalur install/uninstall/setup (sudah dipisah lewat `IsServiceOnly()`), `setup.go`/`uninstall.go`/`web.go` untuk tool pacman.
   - **Unit test murni** (`internal/system/installed_test.go`): tabel `serviceOnlyInstalled`, unit ada via `XDG_CONFIG_HOME` tempdir, binary di `~/.npm-global/bin` dengan `PATH` kosong, dan tool pacman biasa.
   - **Verifikasi**: `gofmt -l .` bersih, `go vet ./...`, `go test ./...`, `go build ./...` lolos; binary dev `status omniroute` → `installed` dan `search omni` konsisten.
+- Sesion v0.7.0 (tool service-only `9router`):
+  - **Entri registry `9router`**: user service + linger, `Binary: 9router`, `PidFile: ~/.9router/launcher.pid`, `HealthURL http://127.0.0.1:20129/api/health`, `UnitArgs: [-p 20129 -H 127.0.0.1 -n --skip-update]`. Port 20129 dipilih karena **20128 (default 9router) dipakai unit `omniroute`**; host dikunci loopback.
+  - **`ServiceType` per tool** (`internal/registry.Tool` → `system.UnitOptions`): default `notify` (perilaku lama: `NotifyAccess=all` + `WatchdogSec`). Nilai `"simple"` merender `Type=simple` **tanpa** NotifyAccess/Watchdog, karena 9router tidak mengirim `sd_notify` — unit notify akan menggantung sampai `TimeoutStartSec` lalu gagal.
+  - **`HealthTimeoutSec`**: batas tunggu health check saat install dapat diatur per tool (default 30 dtk). 9router = 90 dtk karena start pertamanya bisa >30 dtk (lazy `npm install systray2` + boot Next.js).
+  - **`ReadPidFile` menerima JSON**: 9router menulis `launcher.pid` sebagai objek (`cliPid`/`serverPid`), bukan angka polos. Prioritas key `pid` → `cliPid` → `serverPid`, nilai angka atau string. Deteksi instance manual karenanya tetap bekerja.
+  - **Cek port sebagai jaring kedua**: `system.EndpointListening` + `HealthHostPort` (dial TCP dari `HealthURL`, di-skip bila unit sedang running). Menutup celah nyata yang ditemukan saat uji: 9router baru menulis `launcher.pid` ~34 dtk setelah start, jadi instance manual yang masih booting lolos dari cek PID.
+  - **`ManualStopHint`**: omniroute punya `omniroute stop`, 9router tidak punya subcommand stop → pesan penolakan memakai `kill <pid>`. Sebelumnya pesan menyuruh `9router stop` yang tidak valid.
+  - **Unit test murni**: render unit `simple` (ada `Type=simple`, tidak ada `NotifyAccess`/`WatchdogSec`) + `ReadPidFile` (angka polos, JSON `cliPid`/`serverPid`/`pid`, isi invalid, file hilang) + validasi `ServiceType`/`HealthTimeoutSec` di registry.
+  - **Verifikasi live**: `install 9router` → unit ditulis (`Type=simple`), enable --now, linger, health OK; install kedua idempotent (unit tidak berubah, tanpa restart); `status 9router` → installed/running/health OK. Restart manual: siap ~34 dtk (Next.js + tray handshake). Penolakan instance manual diuji dua jalur: dengan `launcher.pid` → pesan `kill <pid>`; tanpa pid file (instance sudah listen) → pesan port terpakai.
+  - Catatan: `--skip-update` membuat 9router masuk *tray mode* otomatis saat tanpa TTY (perilaku bawaannya); tray gagal karena `libappindicator3` tidak ada di Arch, tapi server tetap jalan — warning hanya muncul di log.
 
 ## Langkah Selanjutnya
 - **v0.6.2 — Aksi Setup satu kali**: field registry `SetupDir`/`SetupMarker`/`SetupUser`/`SetupCmd`/`SetupNote` + helper `NeedsSetup()`; hanya diisi postgres (`initdb --locale en_US.UTF-8 -E UTF8 -D /var/lib/postgres/data` sebagai user postgres, penanda `PG_VERSION`) dan mariadb (`mariadb-install-db --user=mysql ...`, penanda subdir `mysql`). `system.SetupDone` mengecek penanda (idempotensi); runner `RunSetup` (CLI, sudo tty) + `RunSetupW` (web, `sudo -S`/`-n`) di atas builder bersama `sudoCmdOpts` (execw.go kini mendukung `sudo -u`). Subcommand `archstack setup <tool>` + tombol Setup & badge PERLU SETUP di Web UI; `run` (CLI + web) menolak start dan mengarahkan ke setup bila penanda belum ada. SetupNote memberi langkah manual berikutnya (user/database/password TIDAK dikelola archstack). Unit test murni: field registry, `SetupDone` di tempdir, argv `sudoCmdOpts`, validasi aksi + needsSudo web.

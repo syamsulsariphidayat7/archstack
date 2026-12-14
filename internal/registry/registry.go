@@ -19,18 +19,21 @@ const (
 )
 
 type Tool struct {
-	Name            string
-	Pkg             string
-	From            SourceType
-	Binary          string
-	Service         string
-	ServiceScope    ServiceScope
-	Linger          bool     // aktifkan loginctl enable-linger (user service)
-	PidFile         string   // opsional, "~/.app/server/.pid" untuk deteksi instance manual
-	HealthURL       string   // opsional, dicek setelah service dinyalakan
-	UnitArgs        []string // opsional, argumen ExecStart (mis. serve --no-open)
-	UnitDescription string   // opsional, Description di unit; default: Desc
-	Desc            string
+	Name             string
+	Pkg              string
+	From             SourceType
+	Binary           string
+	Service          string
+	ServiceScope     ServiceScope
+	Linger           bool     // aktifkan loginctl enable-linger (user service)
+	PidFile          string   // opsional, "~/.app/server/.pid" untuk deteksi instance manual
+	ManualStopHint   string   // opsional, perintah menghentikan instance manual (mis. "omniroute stop")
+	HealthURL        string   // opsional, dicek setelah service dinyalakan
+	HealthTimeoutSec int      // opsional, batas tunggu health check saat install (default 30)
+	UnitArgs         []string // opsional, argumen ExecStart (mis. serve --no-open)
+	ServiceType      string   // opsional, "notify" (default) atau "simple" untuk app tanpa sd_notify
+	UnitDescription  string   // opsional, Description di unit; default: Desc
+	Desc             string
 
 	// Setup satu kali untuk tool yang butuh inisialisasi sebelum service
 	// pertama kali bisa start (mis. database: initdb / install-db).
@@ -176,10 +179,22 @@ var defaultTools = []Tool{
 		Name: "omniroute", From: SourceServiceOnly, Binary: "omniroute",
 		Service: "omniroute", ServiceScope: ServiceUser, Linger: true,
 		PidFile:         "~/.omniroute/server/.pid",
+		ManualStopHint:  "omniroute stop",
 		HealthURL:       "http://127.0.0.1:20128/api/health",
 		UnitArgs:        []string{"serve", "--no-open"},
 		UnitDescription: "OmniRoute AI proxy router",
 		Desc:            "OmniRoute AI proxy router — autostart service (binary manual)",
+	},
+	{
+		Name: "9router", From: SourceServiceOnly, Binary: "9router",
+		Service: "9router", ServiceScope: ServiceUser, Linger: true,
+		PidFile:          "~/.9router/launcher.pid",
+		HealthURL:        "http://127.0.0.1:20129/api/health",
+		ServiceType:      "simple",
+		HealthTimeoutSec: 90,
+		UnitArgs:         []string{"-p", "20129", "-H", "127.0.0.1", "-n", "--skip-update"},
+		UnitDescription:  "9Router AI gateway",
+		Desc:             "9Router AI gateway — autostart service (binary manual, port 20129)",
 	},
 	{
 		Name: "archstack-web", From: SourceServiceOnly, Binary: "archstack",

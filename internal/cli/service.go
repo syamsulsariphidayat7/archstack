@@ -33,6 +33,9 @@ func installServiceOnly(tool *registry.Tool) error {
 	if err := ensureNoManualInstance(tool); err != nil {
 		return err
 	}
+	if err := ensurePortFree(tool); err != nil {
+		return err
+	}
 
 	unitDesc := tool.UnitDescription
 	if unitDesc == "" {
@@ -43,6 +46,7 @@ func installServiceOnly(tool *registry.Tool) error {
 		ExecStart:   binPath,
 		Args:        tool.UnitArgs,
 		PathEnv:     servicePathEnv(binPath),
+		ServiceType: tool.ServiceType,
 	})
 	unitPath := system.UserUnitPath(tool.Service)
 	changed, backup, err := system.WriteUserUnit(tool.Service, content)
@@ -97,8 +101,12 @@ func installServiceOnly(tool *registry.Tool) error {
 	}
 
 	if tool.HealthURL != "" {
+		timeout := 30 * time.Second
+		if tool.HealthTimeoutSec > 0 {
+			timeout = time.Duration(tool.HealthTimeoutSec) * time.Second
+		}
 		fmt.Printf("[info] Menunggu health check %s...\n", tool.HealthURL)
-		if err := system.WaitHealthy(tool.HealthURL, 30*time.Second); err != nil {
+		if err := system.WaitHealthy(tool.HealthURL, timeout); err != nil {
 			fmt.Printf("[info] Health check belum OK (%v) — service tetap terpasang\n", err)
 		} else {
 			fmt.Printf("[ok] Health check OK\n")
@@ -165,7 +173,39 @@ func ensureNoManualInstance(tool *registry.Tool) error {
 		return nil
 	}
 	return fmt.Errorf("[error] %s sedang berjalan manual (PID %d) di luar systemd\n"+
-		"        Hentikan dulu: %s stop — lalu ulangi perintah ini", tool.Name, pid, tool.Binary)
+		"        Hentikan dulu: %s — lalu ulangi perintah ini", tool.Name, pid, manualStopHint(tool, pid))
+}
+
+// ensurePortFree menolak install bila port health check sudah dipakai proses
+// lain. PidFile saja tidak cukup: sebagian app (mis. 9router) baru menulis file
+// PID setelah server siap, jadi instance manual yang masih booting bisa lolos.
+func ensurePortFree(tool *registry.Tool) error {
+	if tool.HealthURL == "" {
+		return nil
+	}
+	// Service yang dikelola systemd memang memakai port itu — bukan konflik.
+	if state, _ := system.UserServiceStatus(tool.Service); state == system.ServiceRunning {
+		return nil
+	}
+	hostPort, ok := system.HealthHostPort(tool.HealthURL)
+	if !ok || !system.EndpointListening(tool.HealthURL, 500*time.Millisecond) {
+		return nil
+	}
+	hint := "hentikan proses yang memakai port itu"
+	if tool.ManualStopHint != "" {
+		hint = tool.ManualStopHint
+	}
+	return fmt.Errorf("[error] %s: port %s sudah dipakai proses lain (instance manual?)\n"+
+		"        Hentikan dulu: %s — lalu ulangi perintah ini", tool.Name, hostPort, hint)
+}
+
+// manualStopHint memilih instruksi berhenti: perintah khusus tool bila ada,
+// selain itu kill PID (tidak semua CLI punya subcommand stop, mis. 9router).
+func manualStopHint(tool *registry.Tool, pid int) string {
+	if tool.ManualStopHint != "" {
+		return tool.ManualStopHint
+	}
+	return fmt.Sprintf("kill %d", pid)
 }
 
 // servicePathEnv menyusun PATH untuk unit agar shebang `#!/usr/bin/env node`

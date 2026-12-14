@@ -17,7 +17,7 @@ CLI (Go) untuk kelola development tools di Arch Linux. TUI (bubbletea) + subcomm
   - `setup.go` — subcommand `setup`: inisialisasi satu kali tool ber-`SetupCmd` (idempotent via penanda)
 - `internal/registry/` — `defaultTools` (data tool)
 - `internal/system/` — pacman/yay/systemd wrapper
-  - `userunit.go` — render/tulis/hapus unit user, `systemctl --user`, linger, health check
+  - `userunit.go` — render/tulis/hapus unit user, `systemctl --user`, linger, health check; `UnitOptions.ServiceType` memilih `Type=notify` (default) atau `Type=simple` (app tanpa sd_notify → tanpa NotifyAccess/Watchdog); `ReadPidFile` menerima angka polos atau JSON (`pid`/`cliPid`/`serverPid`)
   - `execw.go` — varian streaming untuk Web UI: output ke `io.Writer`, password sudo via `sudo -S` (kosong → `sudo -n`); builder `sudoCmdOpts` juga dipakai runner setup (`sudo -u`)
   - `setup.go` — `SetupDone` (cek penanda di direktori data) + `RunSetup`/`RunSetupW`; field setup ada di registry (`SetupDir`/`SetupMarker`/`SetupUser`/`SetupCmd`/`SetupNote`), saat ini hanya postgres + mariadb
   - `installed.go` — `InstalledStatus`/`InstalledStatusWith`: SATU-SATUNYA sumber label "terpasang" untuk tampilan (status/search/TUI/web). Service-only = unit terdaftar ATAU binary ketemu via `ResolveBinary` (bukan `LookPath` saja); tool biasa = `IsInstalled`
@@ -36,15 +36,17 @@ CLI (Go) untuk kelola development tools di Arch Linux. TUI (bubbletea) + subcomm
   untuk unit `~/.config/systemd/user` + `Linger` bila perlu hidup tanpa login.
   `PidFile` (opsional, prefix `~/`) mendeteksi instance manual; `HealthURL`
   (opsional) dicek setelah start. Binary dicari lewat `system.ResolveBinary`.
+  Tool tanpa subcommand stop isi `ManualStopHint` kosong → pesan memakai `kill <pid>`.
 - Service system memakai `sudo systemctl`; user service memakai
   `systemctl --user` (tanpa sudo). Semua lewat helper `system.ServiceStatusFor`,
   `StartServiceFor`, `StopServiceFor`, `StartServiceCommand`, `StopServiceCommand`.
 - TUI tidak menduplikasi logika service-only: aksi install/uninstall memanggil
   ulang binary archstack (`execSelf`), sedangkan start/stop memakai command
   helper di `internal/system`.
-- Unit user dirender oleh `system.RenderUnit` dan selalu `Type=notify` +
-  foreground. Jangan pakai mode daemon internal (keluar cgroup, memutus
-  READY/WATCHDOG).
+- Unit user dirender oleh `system.RenderUnit`; default `Type=notify` +
+  foreground. App tanpa `sd_notify` wajib set `ServiceType: "simple"` (tanpa
+  `NotifyAccess`/`WatchdogSec`; kesiapan lewat `HealthURL`). Jangan pakai mode
+  daemon internal (keluar cgroup, memutus READY/WATCHDOG).
 - Unit test: file `*_test.go` di package yang sama; test harus murni (tidak memanggil sudo/pacman/systemctl/network) — ekstrak helper bila perlu. Test unit user memakai `t.Setenv("XDG_CONFIG_HOME", t.TempDir())`.
 - Pesan output CLI pakai prefix `[ok]`/`[install]`/`[run]`/`[done]`/`[error]`/`[info]`
 - Bahasa output: Indonesia

@@ -1,9 +1,12 @@
 package system
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/user"
@@ -27,6 +30,10 @@ type UnitOptions struct {
 	WatchdogSec     int
 	StartTimeoutSec int
 	RestartSec      int
+	// ServiceType "notify" (default) atau "simple". Pakai "simple" untuk app
+	// yang tidak mengirim sd_notify: Type=notify akan menggantung sampai
+	// TimeoutStartSec lalu gagal. "simple" tidak memakai NotifyAccess/Watchdog.
+	ServiceType string
 }
 
 // RenderUnit menghasilkan isi file unit. Service sengaja dijalankan di
@@ -42,6 +49,10 @@ func RenderUnit(opts UnitOptions) string {
 	if opts.RestartSec <= 0 {
 		opts.RestartSec = 5
 	}
+	unitType := opts.ServiceType
+	if unitType != "simple" {
+		unitType = "notify"
+	}
 
 	execParts := []string{quoteUnitArg(opts.ExecStart)}
 	for _, arg := range opts.Args {
@@ -55,9 +66,11 @@ func RenderUnit(opts UnitOptions) string {
 	b.WriteString("After=network-online.target\n")
 	b.WriteString("Wants=network-online.target\n")
 	b.WriteString("\n[Service]\n")
-	b.WriteString("Type=notify\n")
-	b.WriteString("NotifyAccess=all\n")
-	b.WriteString(fmt.Sprintf("WatchdogSec=%d\n", opts.WatchdogSec))
+	b.WriteString("Type=" + unitType + "\n")
+	if unitType == "notify" {
+		b.WriteString("NotifyAccess=all\n")
+		b.WriteString(fmt.Sprintf("WatchdogSec=%d\n", opts.WatchdogSec))
+	}
 	b.WriteString(fmt.Sprintf("TimeoutStartSec=%d\n", opts.StartTimeoutSec))
 	b.WriteString("ExecStart=" + strings.Join(execParts, " ") + "\n")
 	b.WriteString("Restart=on-failure\n")
@@ -348,17 +361,58 @@ func EnableLinger() error {
 	return exec.Command("loginctl", "enable-linger", name).Run()
 }
 
-// ReadPidFile membaca PID dari file pid (prefix ~/ didukung).
+// HealthHostPort mengambil host:port dari URL health. Dipakai untuk mendeteksi
+// port yang sudah dipakai proses lain sebelum service dipasang.
+func HealthHostPort(rawURL string) (string, bool) {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" || u.Port() == "" {
+		return "", false
+	}
+	return u.Host, true
+}
+
+// EndpointListening melaporkan apakah host:port dari rawURL menerima koneksi TCP.
+func EndpointListening(rawURL string, timeout time.Duration) bool {
+	hostPort, ok := HealthHostPort(rawURL)
+	if !ok {
+		return false
+	}
+	conn, err := net.DialTimeout("tcp", hostPort, timeout)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
+// ReadPidFile membaca PID dari file pid (prefix ~/ didukung). Selain angka
+// polos, objek JSON juga didukung: key "pid", "cliPid", atau "serverPid"
+// (dipakai 9router yang mencatat proses CLI + server sekaligus).
 func ReadPidFile(path string) (int, bool) {
 	data, err := os.ReadFile(ExpandHome(path))
 	if err != nil {
 		return 0, false
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
-	if err != nil || pid <= 0 {
+	if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil && pid > 0 {
+		return pid, true
+	}
+	var record map[string]any
+	if err := json.Unmarshal(data, &record); err != nil {
 		return 0, false
 	}
-	return pid, true
+	for _, key := range []string{"pid", "cliPid", "serverPid"} {
+		switch v := record[key].(type) {
+		case float64:
+			if pid := int(v); pid > 0 {
+				return pid, true
+			}
+		case string:
+			if pid, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && pid > 0 {
+				return pid, true
+			}
+		}
+	}
+	return 0, false
 }
 
 // ProcessAlive melaporkan apakah PID masih hidup.

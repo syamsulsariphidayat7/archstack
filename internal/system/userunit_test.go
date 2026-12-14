@@ -171,6 +171,93 @@ func TestWriteUserUnitIdempotent(t *testing.T) {
 	}
 }
 
+func TestRenderUnitSimpleType(t *testing.T) {
+	content := RenderUnit(UnitOptions{
+		Description:     "9Router AI gateway",
+		ExecStart:       "/home/user/.npm-global/bin/9router",
+		Args:            []string{"-p", "20129", "-n"},
+		ServiceType:     "simple",
+		StartTimeoutSec: 60,
+	})
+
+	wants := []string{
+		"Type=simple",
+		"TimeoutStartSec=60",
+		`ExecStart=/home/user/.npm-global/bin/9router -p 20129 -n`,
+	}
+	for _, want := range wants {
+		if !strings.Contains(content, want) {
+			t.Errorf("unit simple tidak memuat %q:\n%s", want, content)
+		}
+	}
+	for _, unwanted := range []string{"NotifyAccess=all", "WatchdogSec="} {
+		if strings.Contains(content, unwanted) {
+			t.Errorf("unit simple tidak boleh memuat %q:\n%s", unwanted, content)
+		}
+	}
+}
+
+func TestReadPidFile(t *testing.T) {
+	dir := t.TempDir()
+
+	plain := filepath.Join(dir, "plain.pid")
+	if err := os.WriteFile(plain, []byte("4242\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if pid, ok := ReadPidFile(plain); !ok || pid != 4242 {
+		t.Errorf("ReadPidFile angka polos: dapat (%d, %v), mau (4242, true)", pid, ok)
+	}
+
+	cases := []struct {
+		name string
+		data string
+		want int
+	}{
+		{"cliPid", `{"cliPid":12599,"serverPid":13062,"port":20129}`, 12599},
+		{"serverPid", `{"serverPid":13062}`, 13062},
+		{"pid", `{"pid":"777"}`, 777},
+	}
+	for _, tc := range cases {
+		path := filepath.Join(dir, tc.name+".json")
+		if err := os.WriteFile(path, []byte(tc.data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if pid, ok := ReadPidFile(path); !ok || pid != tc.want {
+			t.Errorf("ReadPidFile %s: dapat (%d, %v), mau (%d, true)", tc.name, pid, ok, tc.want)
+		}
+	}
+
+	bad := filepath.Join(dir, "bad.pid")
+	if err := os.WriteFile(bad, []byte("bukan-pid"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if pid, ok := ReadPidFile(bad); ok {
+		t.Errorf("ReadPidFile isi tidak valid harus ok=false, dapat pid=%d", pid)
+	}
+	if pid, ok := ReadPidFile(filepath.Join(dir, "tidak-ada.pid")); ok {
+		t.Errorf("ReadPidFile file tidak ada harus ok=false, dapat pid=%d", pid)
+	}
+}
+
+func TestHealthHostPort(t *testing.T) {
+	cases := []struct {
+		url  string
+		want string
+		ok   bool
+	}{
+		{"http://127.0.0.1:20129/api/health", "127.0.0.1:20129", true},
+		{"https://localhost:8090/api/tools", "localhost:8090", true},
+		{"http://127.0.0.1/api/health", "", false},
+		{"", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := HealthHostPort(tc.url)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("HealthHostPort(%q) = (%q, %v), mau (%q, %v)", tc.url, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
 func TestRemoveUserUnitBacksUpForeignUnit(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
